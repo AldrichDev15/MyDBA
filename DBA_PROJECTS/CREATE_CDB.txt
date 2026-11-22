@@ -6,20 +6,225 @@
 #                          CONTEXT & INITIAL SITUATION                            #
 #---------------------------------------------------------------------------------#
 
-We are following the references in the guide
-https://docs.oracle.com/en/database/oracle/oracle-database/19/multi/creating-and-configuring-a-multitenant-environment.html .
+# We are following the references in the guide [0].
 
-First of all, we specify the hardware prerequisites of our Oracle Linux 8.10 VM and the directoy structure we created.
-To access our VM, we configured a NAT rule in VirtualBox so that our port 2222 redirects to the port 22 at our VM. We can 
-enter using
+# First of all, we specify the hardware prerequisites of our Oracle Linux 8.10 VM and the directoy structure we created.
+# To access our VM, we configured a NAT rule in VirtualBox so that our port 2222 redirects to the port 22 at our VM. We can
+# enter using
+ssh -p 2222 oracle@localhost
+# Our VM has:
+# - 3052 MB RAM.
+# - 3 CPUs.
+# - 200 GB storage.
 
-~$ ssh -p 2222 oracle@localhost
+# The directory structure will be configured as follows:
+# /u01 will contain the Oracle software.
+#  |_ ../app
+# /u02 has the datafiles for each database and a copy of the controlfile.
+#  |_ ../oradata
+#  |_ ../ctrlf
+# /u03 contains the FRA, online-redologs and a copy of the controlfile.
+#  |_ ../fast_recovery_area
+#  |_ ../online_redo
+#  |_ ../ctrlf
+# /u04 will be used for backup purposes.
+# For all of these directories
+chown -R oracle:oinstall /u01 /u02 /u03 /u04
+chmod -R 775 /u01 /u02 /u03 /u04
 
-Our VM has:
-- 3052 MB RAM.
-- 3 CPUs.
-- 200 GB storage.
+#---------------------------------------------------------------------------------#
+#                              DATABASE CREATION                                  #
+#---------------------------------------------------------------------------------#
 
-The directory structure will be configured as follows:
+# In order to create a DB we will use the CREATE DATABASE statement.
+# We will need first of all to select a name for the ORACLE_SID. In this particular case, we choose ORCLCDB.
+# We create a file to automatically set the correct environment variables:
+mkdir -p ~/ENV
+vi ~/ENV/ORCLCDB.env
+#----------------------------------- FILE
+# # DB PARAMS
+# export ORACLE_SID=ORCLCDB
+#
+# # OTHERS
+# export PS1="\u[$ORACLE_SID] \w>"
+#----------------------------------- EOF
 
+# Next, we set the password file [1], used for authentication purposes. This is achieved using
+orapwd FILE=$ORACLE_HOME/dbs/orapw$ORACLE_SID FORMAT=12.2 FORCE=Y
+# Oracle prompts for a SYS password.
 
+# Now we create the PFILE. We will start with a minimal PFILE.
+vi $ORACLE_HOME/dbs/initORCLCDB.ora
+#----------------------------------- FILE
+# db_name='ORCLCDB'
+# memory_target=1G
+# processes=150
+# db_block_size=8192
+# db_domain=''
+# db_recovery_file_dest='/u03/fast_recovery_area'
+# db_recovery_file_dest_size=30G
+# diagnostic_dest='/u01/app/oracle'
+# dispatchers='(PROTOCOL=TCP) (SERVICE=SRVORCLCDB)'
+# open_cursors=300
+# enable_pluggable_database=true
+# remote_login_passwordfile='EXCLUSIVE'
+# # You may want to ensure that control files are created on separate physical
+# # devices
+# control_files=(/u02/ctrlf/control01.ctl, /u03/ctrlf/control02.ctl)
+# compatible='12.0.0'
+#----------------------------------- EOF
+# Oracle reccomends using FRA, to use it, we must set "db_recovery_file_dest" and "db_recovery_file_dest_size".
+
+# We can connect to the instance and generate the SPFILE from our new PFILE:
+sqlplus / as sysdba <<EOFCERO
+
+    WHENEVER SQLERROR EXIT SQL.SQLCODE;
+    WHENEVER OSERROR EXIT;
+
+    CREATE SPFILE FROM PFILE='/u01/app/oracle/product/19.0.0/dbhome_1/dbs/initORCLCDB.ora';
+    -- File created.
+
+EOFCERO
+# And we can startup our instance as follows
+sqlplus -L / as sysdba <<EOFONE
+
+    WHENEVER SQLERROR EXIT SQL.SQLCODE;
+    WHENEVER OSERROR EXIT;
+
+    STARTUP NOMOUNT;
+    SELECT INSTANCE_NAME, DATABASE_STATUS, STATUS FROM V\$INSTANCE;
+EOFONE
+# At this point the memmory is allocated and bg processes started, but the DB itself does not exist.
+
+# Now, for the creation
+sqlplus / as sysdba <<EOFTWO
+   CREATE DATABASE ORCLCDB
+       USER SYS IDENTIFIED BY "&SYS_PASSWORD"
+       USER SYSTEM IDENTIFIED BY "&SYSTEM_PASSWORD"
+       LOGFILE GROUP 1 ('/u03/online_redo/redo01a.log') SIZE 100M BLOCKSIZE 512,
+               GROUP 2 ('/u03/online_redo/redo02a.log') SIZE 100M BLOCKSIZE 512,
+               GROUP 3 ('/u03/online_redo/redo03a.log') SIZE 100M BLOCKSIZE 512
+       MAXLOGHISTORY 100
+       MAXLOGFILES 16
+       MAXLOGMEMBERS 3
+       MAXDATAFILES 1024
+       CHARACTER SET AL32UTF8
+       NATIONAL CHARACTER SET AL16UTF16
+       EXTENT MANAGEMENT LOCAL
+       DATAFILE '/u02/oradata/ORCLCDB/system01.dbf'
+         SIZE 700M REUSE AUTOEXTEND ON NEXT 100M MAXSIZE 15G
+       SYSAUX DATAFILE '/u02/oradata/ORCLCDB/sysaux01.dbf'
+         SIZE 550M REUSE AUTOEXTEND ON NEXT 100M MAXSIZE 15G
+       DEFAULT TABLESPACE USERS
+          DATAFILE '/u02/oradata/ORCLCDB/users01.dbf'
+          SIZE 500M REUSE AUTOEXTEND ON NEXT 100M MAXSIZE 10G
+       DEFAULT TEMPORARY TABLESPACE TEMPTS1
+          TEMPFILE '/u02/oradata/ORCLCDB/temp01.dbf'
+          SIZE 200M REUSE AUTOEXTEND ON NEXT 640K MAXSIZE 15G
+       UNDO TABLESPACE UNDOTBS1
+          DATAFILE '/u02/oradata/ORCLCDB/undotbs01.dbf'
+          SIZE 200M REUSE AUTOEXTEND ON NEXT 5120K MAXSIZE 15G
+       ENABLE PLUGGABLE DATABASE
+         SEED
+         FILE_NAME_CONVERT =
+         ('/u02/oradata/ORCLCDB/',
+          '/u02/oradata/ORCLCDB/pdbseed/');
+    -- Database created.
+EOFTWO
+# !! The directory structure that we use must be created prior to execute this command,
+# CREATE DATABASE does not create OS directories.
+#
+# !! EXTENT MANAGEMENT LOCAL creates a bitmap in each datafile to manage extents. This is the recommended
+# option, although it is NOT the default, so it must be explicitly specified.
+#
+# !! The SYSAUX tablespace is an auxiliary tablespace for SYSTEM.
+# It is mandatory and serves as the default storage area for many Oracle features and components that previously required their own
+# separate tablespaces. It also reduces the workload on the SYSTEM tablespace. We can use V$SYSAUX_OCCUPANTS to check which components
+# are using it.
+#
+# !! The "TABLESPACE_DATAFILE" clause can be used during CDB creation to explicitly specify the datafile locations for
+# tablespaces in the PDBs created from PDB$SEED, instead of inheriting the default datafile locations defined for the CDB
+# (e.g., for SYSTEM and SYSAUX), and to define the locations for other tablespaces.
+#
+# !! When executing CREATE DATABASE, we can choose whether the default tablespaces will be BIGFILE or SMALLFILE. We can check
+# the current default type using:
+sqlplus / as sysdba <<EOFTHREE
+
+    WHENEVER SQLERROR EXIT SQL.SQLCODE;
+    WHENEVER OSERROR EXIT;
+
+    SELECT PROPERTY_VALUE FROM DATABASE_PROPERTIES
+    WHERE PROPERTY_NAME = 'DEFAULT_TBS_TYPE';
+EOFTHREE
+# By default, the type is SMALLFILE.
+# We can also change this behavior by explicitly specifying the
+# desired option, except for the SYSTEM and SYSAUX tablespaces.
+#
+# !! If UNDO_MANAGEMENT is set to AUTO and we do not specify an UNDO tablespace, Oracle will create one by default called
+# SYS_UNDOTBS.
+#
+# !! Oracle recommends creating a default tablespace for non-SYSTEM users. Otherwise, the default tablespace will be
+# SYSTEM. The same applies to the temporary tablespace. If we do not create a default temporary tablespace and do not specify one when
+# creating a user, the default temporary tablespace will be SYSTEM (if it is not locally managed), which is considered bad practice.
+# Similarly, if we do not create an UNDO tablespace and the UNDO_TABLESPACE parameter is not set to AUTO, UNDO data will be
+# written to SYSTEM.
+#
+# !! To check diagnostic information, execute:
+sqlplus / as sysdba <<EOFFOUR
+
+    WHENEVER SQLERROR EXIT SQL.SQLCODE;
+    WHENEVER OSERROR EXIT;
+
+    SELECT * FROM V$DIAG_INFO;
+
+EOFFOUR
+# To locate the alert_<SID>.log file, check the value associated with NAME='Default Trace File'.
+#
+# When we execute a CREATE DATABASE statement, at least the following
+# operations are performed:
+# - Create the datafiles, control files and online redo logs, and set the database to ARCHIVELOG mode.
+# - Create the SYSTEM and SYSAUX tablespaces.
+# - Create the data dictionary.
+# - Set the character set and time zone.
+#   The default time zone is inherited from the host and can be changed
+#   for individual sessions. To view the available time zones, check:
+#   "$ORACLE_HOME/oracore/zoneinfo/timezlrg_11.dat" (the default file)
+#   "$ORACLE_HOME/oracore/zoneinfo/timezone_11.dat" (contains fewer
+#   time zones)
+#   or execute the following query in SQL*Plus:
+sqlplus / as sysdba <<EOFFIVE
+
+    WHENEVER SQLERROR EXIT SQL.SQLCODE;
+    WHENEVER OSERROR EXIT;
+
+    SELECT * FROM V$TIMEZONE_NAMES;
+
+EOFFIVE
+# - Mount and open the database.
+#
+# Once we finished, we must run the script "catcdb.sql" as this is a CDB DB [2].
+sqlplus / as sysdba <<EOFSIX
+
+    WHENEVER SQLERROR EXIT SQL.SQLCODE;
+    WHENEVER OSERROR EXIT;
+
+    @?/rdbms/admin/catcdb.sql
+
+EOFSIX
+#
+# We are going to create an alias that displays the latest lines
+# from the alert log. Add it to this database's environment file:
+vi ~/ENV/ORCLCDB.env
+#----------------------------------- FILE
+#  ...
+#  alias alert='tail -f /u01/app/oracle/diag/rdbms/orclcdb/ORCLCDB/trace/alert_ORCLCDB.log'
+#  alias sysdba='sqlplus / as sysdba'
+#----------------------------------- EOF
+
+#---------------------------------------------------------------------------------#
+#                        RESOURCES & DOCUMENTATION                                #
+#---------------------------------------------------------------------------------#
+
+# [0] https://docs.oracle.com/en/database/oracle/oracle-database/19/multi/creating-and-configuring-a-multitenant-environment.html
+# [1] https://docs.oracle.com/en/database/oracle/oracle-database/19/admin/getting-started-with-database-administration.html#GUID-26EC8D1B-7A2F-4F0A-9588-D92CBD610858
+# [2] https://docs.oracle.com/en/database/oracle/oracle-database/19/multi/creating-and-configuring-a-cdb.html
