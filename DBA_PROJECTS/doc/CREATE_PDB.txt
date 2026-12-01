@@ -1,0 +1,49 @@
+#=================================================================================#
+#                       CREATION OF A PDB IN ORACLE 19c                           #
+#=================================================================================#
+
+#---------------------------------------------------------------------------------#
+#                          CONTEXT & INITIAL SITUATION                            #
+#---------------------------------------------------------------------------------#
+# Our VM has:
+# - 3052 MB RAM.
+# - 3 CPUs.
+# - 200 GB storage.
+# The directory structure will be configured as follows:
+# /u01 will contain the Oracle software.
+#  |_ ../app
+# /u02 has the datafiles for each database and a copy of the controlfile.
+#  |_ ../oradata
+#  |_ ../ctrlf
+# /u03 contains the FRA, online-redologs and a copy of the controlfile.
+#  |_ ../fast_recovery_area
+#  |_ ../online_redo
+#  |_ ../ctrlf
+# /u04 will be used for backup purposes.
+# We are going to create a PDB from our previously created CDB and we will fill it with 
+# sample tables and other data.
+# This scenario involves creating our PDB from scratch.
+#---------------------------------------------------------------------------------#
+#                                   DATABASE CREATION                             #
+#---------------------------------------------------------------------------------#
+# We use the command CREATE PLUGGABLE DATABASE when connected to our CDB root.
+# The clause PATH_PREFIX is used for the DIRECTORY objects created in the PDB.
+sqlplus / as sysdba <<EOFCERO
+    CREATE PLUGGABLE DATABASE SALESPDB ADMIN USER DBASALES IDENTIFIED BY sales STORAGE (MAXSIZE 50G)
+    DEFAULT TABLESPACE SALES_DEF DATAFILE '/u02/oradata/SALESPDB/sales01.dbf' SIZE 250M AUTOEXTEND ON NEXT 100M MAXSIZE 5G
+    PATH_PREFIX = '/u02/oradata/SALESPDB/'
+    FILE_NAME_CONVERT = ('/u02/oradata/ORCLCDB/pdbseed/', 
+                         '/u02/oradata/SALESPDB/');
+    --Pluggable database created. 
+    
+    SHOW PDB;
+
+    -- Is in MOUNT state. To open it:
+    ALTER PLUGGABLE DATABASE SALESPDB OPEN;
+
+    -- To connect to the PDB
+    ALTER SESSION SET CONTAINER=SALESPDB;
+
+    -- To save the state once the instance is restarted
+    ALTER PLUGGABLE DATABASE SALESPDB SAVE STATE;
+EOFCERO
