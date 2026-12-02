@@ -3,7 +3,7 @@
 ## BIBLIOTECA TÉCNICA
 Estos manuales oficiales son la referencia principal para múltiples temas:
 - [Documentación oficial Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/books.html).
-- [Manual de administración de DB multitenant](https://docs.oracle.com/en/database/oracle/oracle-database/19/multi/).
+
 - [Manual para RMAN, backups y restauraciones](https://docs.oracle.com/en/database/oracle/oracle-database/19/bradv/)
 - [Manual para upgrades de versión y actualizaciones](https://docs.oracle.com/en/database/oracle/oracle-database/19/upgrd/)
 - [Instalaciones y software (Grid, DBCA, Oracle Restart...)](https://docs.oracle.com/en/database/oracle/oracle-database/19/ladbi/)

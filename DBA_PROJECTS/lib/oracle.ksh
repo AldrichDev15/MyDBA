@@ -28,27 +28,32 @@
 SPEED=2
 PAUSE=5
 
-ERR="
+SEP_STRONG="\n>================================================================<\n"
+SEP_LIGHT="\n>----------------------------------------------------------------<\n"
+JUMP="\n\n"
+
+QUERY_ERROR="
 WHENEVER SQLERROR EXIT SQL.SQLCODE
 WHENEVER OSERROR EXIT FAILURE
 "
 
-FOR="
-SET LINESIZE 500
-COL INSTANCE_NAME FORMAT A8
-COL STATUS FORMAT A10
+QUERY_FORMAT="
+SET LINESIZE 32767
+SET FEEDBACK OFF
 "
-#-------------------------------------------ORACLE FUNCTIONS---------------------------------#
-QUERY() {
 
+LOG_DIR="/tmp"
+
+#-------------------------------------------FUNCIONES ORACLE---------------------------------#
+QUERY() {
     # If no query exit function (error)
     if [[ $# -eq 0 ]]; then
-        print "** ERROR: EMPTY QUERY **\n"
+        print "** ERROR: QUERY VACÍA **\n"
         return 1
     fi
-
     sqlplus -S / AS SYSDBA <<EOF
-${ERR}
+${QUERY_ERROR}
+${QUERY_FORMAT}
 $1
 EXIT SUCCESS;
 EOF
@@ -56,12 +61,13 @@ EOF
     RC=$?
 
     if [[ ${RC} -ne 0 ]]; then
-        printf "** ERROR: EXECUTING QUERY:\n%s\nERR. CODE: %s **\n" "$1" "${RC}"
+        printf "** ERROR: EJECUTANDO QUERY:\n%s\nERR. CODE: %s **\n" "$1" "${RC}"
     fi
 
     return "${RC}"
 }
 
+# Devuelve el nombre de la instancia de DB actual.
 INSTANCE () {
     QUERY "
     SET HEADING OFF
