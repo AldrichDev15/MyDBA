@@ -27,11 +27,14 @@
 # Podemos usar DBA_OUTSTANDIG_ALERTS para ver las alertas activas, una vez las resolvemos, pasan a 
 # DBA_ALERT_HISTORY.
 # https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/DBA_OUTSTANDING_ALERTS.html
-
+#
 # La vista DBA_ALERT_HISTORY no es indicativa de eventos que están ocurriendo ahora, sino
 # que es un histórico temporal de alertas que han ocurrido y se han resuelto.
 # Tiene una retención limitada dada por AWR (Automatic Workload Repository).
 # https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/DBA_ALERT_HISTORY.html
+#
+# Existen otras formas de leer el log. Las tratamos en otros scripts.
+# Ver: https://oracle-base.com/articles/11g/read-alter-log-from-sql
 #==============================================================================================================================
 # Consultas realizadas:
 #------------------------------------------------------------------------------------------------------------------------------
