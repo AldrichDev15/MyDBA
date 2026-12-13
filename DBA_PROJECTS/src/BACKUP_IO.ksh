@@ -22,9 +22,7 @@ if [[ ! -r "${ORACLE_LIB}" ]]; then
 fi
 . "${ORACLE_LIB}"
 
-if [[ -t 1 && -n "${TERM}" ]]; then
-    clear
-fi
+clear
 
 printf "\t**** INFORMACIÓN DE LAS VISTAS DINÁMICAS DE E/S ****\n%s\n" "${SEP_STRONG}"
 # Comprobamos los prerequisitos.
