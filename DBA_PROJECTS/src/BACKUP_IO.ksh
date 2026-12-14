@@ -21,8 +21,8 @@ if [[ ! -d "${ORACLE_LIB}" ]]; then
     exit 1
 fi
 
-for file in "${ORACLE_LIB}/*.ksh"; do
-    ."${file}"
+for file in "${ORACLE_LIB}"/*.ksh; do
+    . "${file}"
 done
 
 clear
@@ -41,7 +41,7 @@ WHERE NAME = 'disk_asynch_io';
 
 # https://medium.com/@seb42230/rman-buffers-tuning-7e9bb37421b9
 if [[ "${ASYNC_IO}" == "TRUE" ]]; then
-    printf "** INFO: La E/S SI soporta asincronía. **\n"
+    printf "** INFO: La E/S asíncrona está activa. **\n"
     printf "** INFO: Detalles de las operaciones asíncronas **\n%s\n" "${SEP_LIGHT}"
 
     ASYNC_STATS=$(QUERY "${Q_BKP_ASYNC_STATS}") || exit 1

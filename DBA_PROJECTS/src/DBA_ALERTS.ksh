@@ -36,9 +36,10 @@ if [[ ! -d "${ORACLE_LIB}" ]]; then
     exit 1
 fi
 
-for file in "${ORACLE_LIB}/*.ksh"; do
-    ."${file}"
+for file in "${ORACLE_LIB}"/*.ksh; do
+    . "${file}"
 done
+
 clear
 
 printf "\t**** INFORMACIÓN DE LAS VISTAS ESTÁTICAS DE ALERTAS ****\n%s\n" "${SEP_STRONG}"
