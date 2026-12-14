@@ -29,7 +29,16 @@
 # Ver: https://oracle-base.com/articles/11g/read-alter-log-from-sql
 #==============================================================================================================================
 
-. /home/oracle/scripts/lib/oracle.ksh
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd) || exit 1
+ORACLE_LIB="${SCRIPT_DIR}/../lib"
+if [[ ! -d "${ORACLE_LIB}" ]]; then
+    printf "** ERROR: No se encuentra la biblioteca %s **\n" "${ORACLE_LIB}" >&2
+    exit 1
+fi
+
+for file in "${ORACLE_LIB}/*.ksh"; do
+    ."${file}"
+done
 clear
 
 printf "\t**** INFORMACIÓN DE LAS VISTAS ESTÁTICAS DE ALERTAS ****\n%s\n" "${SEP_STRONG}"

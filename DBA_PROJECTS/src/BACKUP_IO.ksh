@@ -15,12 +15,15 @@
 
 ###############################################################################
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd) || exit 1
-ORACLE_LIB="${SCRIPT_DIR}/../lib/oracle.ksh"
-if [[ ! -r "${ORACLE_LIB}" ]]; then
+ORACLE_LIB="${SCRIPT_DIR}/../lib"
+if [[ ! -d "${ORACLE_LIB}" ]]; then
     printf "** ERROR: No se encuentra la biblioteca %s **\n" "${ORACLE_LIB}" >&2
     exit 1
 fi
-. "${ORACLE_LIB}"
+
+for file in "${ORACLE_LIB}/*.ksh"; do
+    ."${file}"
+done
 
 clear
 
@@ -108,15 +111,19 @@ exit
 # A. Increase the size of tape I/O buffers. 
 #   NO: Porque los buffers de la cinta están relacionados con la escritura hacia el dispositivo STB
 #   y el cuello de botella es la lectura.
+
 # B. Disable FORCE LOGGING for the database.
-#   No mejora directamente la lectura, tiene más que ver con la escritura de redo, pero no influye en la lectura.
+#   NO: No mejora directamente la lectura, tiene más que ver con la escritura de redo, pero no influye en la lectura.
+
 # C. Increase the size of the database buffer cache. 
-#   La DB Buffer Cache es donde la DB guarda bloques leídos de los datafiles, pero RMAN tiene su propio
+#   NO: La DB Buffer Cache es donde la DB guarda bloques leídos de los datafiles, pero RMAN tiene su propio
 #   sistema de buffering para realizar los backups. 
 #   No depende directamente de la DB Buffer Cache para almacenar los bloques que está procesando.
+
 # D. Enable asynchronous disk I/O. 
-#   Permite tener varias operaciones de I/O pendientes simultáneamente.
+#   SI: Permite tener varias operaciones de I/O pendientes simultáneamente.
 #https://docs.oracle.com/en/database/oracle/oracle-database/19/bradv/tuning-rman-performance.html#GUID-5AAB8C9A-41C6-4400-B643-08D10D7106AD
+
 # E. Increase the level of RMAN multiplexing.
 #   SI: "Multiplexing is the RMAN’s ability to read simultaneously several data files (input) at backup time 
 #   so speed up reading phase. The consequence is that the resulting backup pieces will contain the interlaced 
