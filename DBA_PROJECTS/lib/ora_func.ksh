@@ -89,3 +89,12 @@ PRERREQ () {
     printf "\n\t\t** OK ** \n%s\n" "${SEP_STRONG}"
 }
 
+PRETTY () {
+    SEP=">=======================================================================<"
+    printf "\t%s\t\n\n" "${SEP}"
+    printf ">\t\t$1\t\t<\n\n"
+    printf ">\t\t$2\t\t<\n\n"
+    printf "\t%s\t\n\n" "${SEP}"
+
+    clear
+}

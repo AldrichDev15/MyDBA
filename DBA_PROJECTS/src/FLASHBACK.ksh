@@ -10,7 +10,6 @@
 #
 # NOTAS             : 
 #
-# Mejoras:
 ###############################################################################
 # La tecnología flashback se basa en el UNDO y permite realizar lo siguiente:
 # - Recuperar objetos como filas o tablas sin usar point-in-time media recovery.
@@ -27,15 +26,32 @@ if [[ ! -r "${ORACLE_LIB}" ]]; then
 fi
 . "${ORACLE_LIB}"
 
-clear
-
-printf "\t**** INFORMACIÓN DE LAS VISTAS DINÁMICAS DE E/S ****\n%s\n" "${SEP_STRONG}"
+PRETTY "UNDO" "Dinámico con V\$UNDOSTAT"
 # Comprobamos los prerequisitos.
 PRERREQ
 
 sleep "${SPEED}"
 
-UNDO_RET=$(QUERY "
-SELECT TRIM(VALUE) FROM V\$PARAMETER
-WHERE NAME = 'undo_retention';
-")
+typeset -i UNDO_RET=$(QUERY "SELECT TRIM(VALUE) FROM V\$PARAMETER WHERE NAME = 'undo_retention';")
+
+# Vemos cuantos TS de UNDO tenemos
+typeset -i UNDO_TS=$(QUERY "SELECT COUNT(*) FROM DBA_TABLESPACES WHERE CONTENTS='UNDO';")
+
+# Vemos el tamaño de bloque del tablespace de UNDO
+typeset -i BLOCK_TAM=$(QUERY "SELECT BLOCK_SIZE FROM DBA_TABLESPACES WHERE CONTENTS='UNDO';")
+
+# Los ORA-0155 ocurren cuando la query no encuentra bloques de UNDO de la imagen que intenta 
+# reconstruir.
+# Para ver si tenemos, usamos la siguiente query
+# https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/V-UNDOSTAT.html
+typeset -i ORA0155=$(QUERY "SELECT SSOLDERRCNT FROM V\$UNDOSTAT")
+
+if (( ${ORA0155} == 0 )); then
+    printf "** INFO: NO HA HABIDO ERRORES DE UNDO (ORA-0155) **"
+    printf "** OK: FIN DEL SCRIPT **\n%s\n" "${SEP_STRONG}"
+    exit 1;
+fi
+
+
+
+
